@@ -1,0 +1,6 @@
+/* Static preview: demo badge and notes. */
+.yx-static-badge { position: fixed; z-index: 9999; inset-block-start: 12px; inset-inline-start: 12px; padding: 6px 12px; border-radius: 999px; background: rgba(184, 138, 61, .95); color: #10201d; font: 700 12px/1.4 system-ui, sans-serif; box-shadow: 0 6px 18px rgba(0, 0, 0, .18); pointer-events: auto; cursor: help; }
+.yx-static-toast { position: fixed; z-index: 10000; inset-inline: 16px; inset-block-end: 96px; margin-inline: auto; max-inline-size: 460px; padding: 14px 18px; border-radius: 16px; background: #123f3b; color: #f4f0e6; font: 600 14px/1.7 system-ui, sans-serif; text-align: center; box-shadow: 0 14px 40px rgba(0, 0, 0, .3); animation: yx-static-in 300ms cubic-bezier(.2, .8, .2, 1) both; transition: opacity 400ms ease, transform 400ms ease; }
+.yx-static-toast.is-out { opacity: 0; transform: translateY(10px); }
+@keyframes yx-static-in { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { .yx-static-toast { animation: none; transition: none; } }
