@@ -115,23 +115,35 @@
 			grid.textContent = '';
 			grid.setAttribute( 'aria-busy', 'false' );
 			if ( ! rows.length ) { grid.append( el( 'li', 'y7-empty', 'لا مواد لهذا الاهتمام بعد. اختر غيره أو ابحث.' ) ); }
+			// Whole rows only, photos first in turn with text, so the grid never ends on a gap.
+			var cols = getComputedStyle( grid ).gridTemplateColumns.split( ' ' ).length;
+			if ( cols > 1 && rows.length > cols ) { rows = rows.slice( 0, rows.length - rows.length % cols ); }
+			grid.classList.toggle( 'is-few', rows.length < cols );
 			rows.forEach( function ( r ) {
-				var li = el( 'li', 'y7-hit' ), a = el( 'a' ), b = el( 'span', 'y7-hit__b' ), top;
+				var li = el( 'li', 'y7-hit' + ( r.img ? '' : ' y7-hit--text' ) ), a = el( 'a' ), b = el( 'span', 'y7-hit__b' ), top;
 				a.href = r.url;
 				if ( r.img ) {
 					top         = el( 'img' );
 					top.src     = r.img;
 					top.alt     = '';
 					top.loading = 'lazy';
-				} else {
-					top = el( 'span', 'y7-hit__glyph', r.type );
-					top.setAttribute( 'aria-hidden', 'true' );
+					a.append( top );
 				}
-				b.append( el( 'em', '', r.type ), el( 'strong', '', r.title ), el( 'span', '', 'درس' === r.type ? '' : r.text ) );
-				a.append( top, b );
+				b.append( el( 'em', '', r.type ), el( 'strong', '', r.title ) );
+				if ( 'درس' !== r.type && r.text ) { b.append( el( 'span', '', r.text ) ); }
+				b.append( el( 'i', '', { 'درس': 'شاهد الدرس', 'كتاب': 'افتح الكتاب', 'استفتاء': 'اقرأ الجواب' }[ r.type ] || 'اقرأ' ) );
+				a.append( b );
 				li.append( a );
+				var s = el( 'button', 'yp7-mark' );
+				s.type          = 'button';
+				s.dataset.save  = r.url;
+				s.dataset.title = r.title;
+				s.dataset.kind  = r.type;
+				s.innerHTML     = ( window.yxPlus || {} ).icon || '';
+				li.append( s );
 				grid.append( li );
 			} );
+			document.dispatchEvent( new Event( 'yx:cards' ) );
 			if ( moving() ) {
 				// Dealt like cards from the chosen topic: each lands with a slight turn, then settles.
 				g.from( grid.children, { y: -46, rotation: function ( i ) { return i % 2 ? 3 : -3; }, autoAlpha: 0, duration: 0.55, stagger: 0.05, ease: 'back.out(1.4)', clearProps: 'all' } );
@@ -143,6 +155,8 @@
 			topics.forEach( function ( x ) { x.setAttribute( 'aria-pressed', x === t ); } );
 			if ( kept[ q ] ) { paint( kept[ q ] ); return; }
 			grid.setAttribute( 'aria-busy', 'true' );
+			grid.textContent = '';
+			for ( var w = 0; w < 4; w++ ) { grid.append( el( 'li', 'y7-hit--wait' ) ); }
 			api.ask( q, '&mix=1' ).then( function ( rows ) {
 				kept[ q ] = rows;
 				if ( mine === turn ) { paint( rows ); }

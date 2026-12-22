@@ -241,6 +241,13 @@ html.yx-rail .yx-rail-btn .yx-ico { transform: none; }
 .yx-sub a:hover, .yx-sub a[aria-current="page"] { color: #fff; }
 .yx-sub a:hover::before, .yx-sub a[aria-current="page"]::before { opacity: 1; }
 
+/* «ركنك»: the visitor's saved items. */
+.yx-corner { display: flex; align-items: center; gap: 12px; flex: none; min-block-size: 46px; padding: 6px 12px; border: 1px solid rgba(214, 182, 122, .3); border-radius: 16px; background: none; color: var(--yx-ivory); font: inherit; font-weight: 600; text-align: start; cursor: pointer; }
+.yx-corner:hover { background: rgba(244, 240, 230, .07); }
+.yx-corner .yx-ico { inline-size: 20px; block-size: 20px; color: var(--yx-gold-soft); }
+.yx-corner b { margin-inline-start: auto; padding-inline: 9px; border-radius: 999px; background: var(--yx-gold); color: var(--yx-ink); font-size: .8rem; }
+.yx-corner b[hidden] { display: none; }
+@media (min-width: 1024px) { html.yx-rail .yx-corner { justify-content: center; padding-inline: 0; } html.yx-rail .yx-corner :is(span, b) { display: none; } }
 .yx-account {
 	display: flex; align-items: center; gap: 12px;
 	padding: 10px;

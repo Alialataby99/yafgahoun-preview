@@ -99,6 +99,7 @@
 	function reset() {
 		if ( window.gsap ) { window.gsap.killTweensOf( [ panel, body ] ); window.gsap.set( [ panel, body ], { clearProps: 'all' } ); }
 		panel.style.translate = '';
+		body.onkeydown        = null;
 		body.textContent      = ''; // Also stops any playing video.
 		closing = false;
 		seq++;
@@ -153,7 +154,7 @@
 		if ( ! dlg ) { build(); }
 		if ( ! views[ type ] ) { return; }
 		if ( dlg.open ) { closing = false; dlg.close(); body.textContent = ''; }
-		var shape = 'discussion' === type ? 'drawer' : type;
+		var shape = { discussion: 'drawer', my: 'drawer' }[ type ] || type;
 		trigger       = from || document.activeElement;
 		dlg.className = 'y7-ov y7-ov--' + shape;
 		body.textContent = '';
@@ -239,9 +240,25 @@
 			i.setAttribute( 'aria-label', 'كلمات البحث' );
 			note.setAttribute( 'role', 'status' );
 			box.appendChild( i );
-			add( box, note, hits );
+			var fast = el( 'div', 'y7-quick' );
+			add( box, fast, note, hits );
+			function quick( q ) {
+				fast.textContent = '';
+				api.quick.filter( function ( a ) { return ! q || ( a.label + ' ' + ( a.hint || '' ) ).indexOf( q ) > -1; } ).slice( 0, q ? 3 : 9 ).forEach( function ( a ) {
+					var b = a.url ? link( '', a.label, a.url ) : el( 'button', '', a.label );
+					if ( a.run ) { b.type = 'button'; b.addEventListener( 'click', a.run ); }
+					fast.appendChild( b );
+				} );
+			}
+			// Down and up walk through the actions and results; up from the first returns to the field.
+			body.onkeydown = function ( e ) {
+				if ( 'ArrowDown' !== e.key && 'ArrowUp' !== e.key ) { return; }
+				var all = [ i ].concat( [].slice.call( body.querySelectorAll( '.y7-quick > *, .y7-shits a' ) ) ), to = all[ all.indexOf( document.activeElement ) + ( 'ArrowDown' === e.key ? 1 : -1 ) ];
+				if ( to ) { e.preventDefault(); to.focus(); }
+			};
 			function run() {
 				var q = lastQ = i.value.trim(), mine = ++seq;
+				quick( q );
 				if ( q.length < 2 ) { hits.textContent = ''; note.textContent = 'اكتب كلمتين أو أكثر.'; return; }
 				note.textContent = 'يبحث…';
 				api.ask( q ).then( function ( rows ) {
@@ -299,6 +316,9 @@
 	var api = window.yxOverlay = {
 		open: open,
 		close: close,
+		// Lets another file add a view: fn gets the card data, the body element and a setter for the title.
+		view: function ( name, fn ) { views[ name ] = function ( c ) { fn( c, body, function ( t ) { title.textContent = t; } ); }; },
+		quick: [], // Quick actions shown in the search: { label, hint, run or url }.
 		ask: function ( q, more ) {
 			return fetch( cfg.rest + 'yx/v1/ask?q=' + encodeURIComponent( q ) + ( more || '' ) ).then( function ( r ) {
 				if ( ! r.ok ) { throw new Error( r.status ); }

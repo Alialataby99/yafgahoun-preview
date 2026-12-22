@@ -80,10 +80,13 @@
 			if (slides.length < 2) {
 				return; }
 			var on = slides.map( function (s, k) { return k; } ), kind = '', nav = reel.querySelector( '.yh-reel__nav' );
+			var load = function (k) { var m = slides[k].querySelector( 'img[data-src]' ); if (m) { m.src = m.dataset.src; m.removeAttribute( 'data-src' ); } };
 			// Next and previous stay inside the chosen kind.
 			var step = function (d) { go( on[(on.indexOf( cur ) + d + on.length) % on.length] ); };
 			var go = function (i) {
 				cur = i;
+				load( i );
+				load( on[(on.indexOf( i ) + 1) % on.length] );
 				slides.forEach( function (s, k) { s.classList.toggle( 'is-on', k === cur ); s.setAttribute( 'aria-hidden', k === cur ? 'false' : 'true' ); s.inert = k !== cur; } );
 				tabs.forEach( function (t, k) { t.setAttribute( 'aria-current', k === cur ? 'true' : 'false' ); t.classList.remove( 'is-run' ); void t.offsetWidth; if (k === cur) { t.classList.add( 'is-run' ); } } );
 				// The queue follows, without moving the page.

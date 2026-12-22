@@ -226,6 +226,10 @@
 			// Ctrl/Cmd+K jumps to search: instant, no animation.
 			if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K') && search) {
 				e.preventDefault();
+				// The search panel also lists quick actions; pages without it use the field in the menu.
+				if (window.yxOverlay) {
+					window.yxOverlay.open( 'search' );
+					return; }
 				if (mobile.matches) {
 					setOpen( true ); }
 				if (root.classList.contains( 'yx-rail' )) {
