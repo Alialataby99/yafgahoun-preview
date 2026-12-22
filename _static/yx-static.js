@@ -20,7 +20,7 @@
 		return norm( q ).split( /[^\u0600-\u06FFa-z0-9]+/ ).map( function (w) { return w.replace( /^(وال|بال|فال|كال|لل|ال)/, '' ); } ).filter( function (w) { return w.length > 1; } );
 	}
 
-	function ask(q, type) {
+	function ask(q, type, mix) {
 		var ws = words( q );
 		return loadIndex().then(
 			function (rows) {
@@ -37,6 +37,12 @@
 					}
 				);
 				hits.sort( function (a, b) { return b.s - a.s; } );
+				if (mix) {
+					// As on the live site: up to two of each kind, taking turns.
+					var n = {};
+					hits = hits.filter( function (h) { h.turn = n[h.r.pt] = (n[h.r.pt] || 0) + 1; return h.turn < 3; } );
+					hits.sort( function (a, b) { return a.turn - b.turn; } );
+				}
 				return hits.slice( 0, 8 ).map(
 					function (h, i) {
 						var r = h.r, row = { title: r.title, type: r.type, url: r.url, img: '', text: (r.text || '').split( ' ' ).slice( 0, 20 ).join( ' ' ) };
@@ -58,7 +64,7 @@
 		var url = typeof input === 'string' ? input : input.url;
 		if (url.indexOf( '/wp-json/yx/v1/ask' ) > -1) {
 			var u = new URL( url, location.href );
-			return ask( u.searchParams.get( 'q' ) || '', u.searchParams.get( 'type' ) || '' ).then( json );
+			return ask( u.searchParams.get( 'q' ) || '', u.searchParams.get( 'type' ) || '', u.searchParams.has( 'mix' ) ).then( json );
 		}
 		if (url.indexOf( '/wp-json/yx/v1/like' ) > -1) {
 			var btn = document.querySelector( '[data-like="' + JSON.parse( (init && init.body) || '{}' ).id + '"] [data-like-n]' );
