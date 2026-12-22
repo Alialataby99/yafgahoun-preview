@@ -1,5 +1,5 @@
 /* Yafgahoun overlay system: one <dialog> for every preview, drawer and search on the page.
-   Any element with data-overlay="preview|profile|community|media|discussion|search|info" opens it; data-card holds its JSON.
+   Any element with data-overlay="preview|media|discussion|search|info" opens it; data-card holds its JSON.
    The native modal dialog gives focus trapping, Escape and an inert page. One dialog means overlays never stack.
    With GSAP on the page a card grows into the panel and shrinks back; without it, or with reduced motion, CSS fades. */
 ( function () {
@@ -208,20 +208,6 @@
 			a.target = '_blank';
 			a.rel    = 'noopener';
 			add( m, el( 'h3', 'y7-ov__h', c.title ), acts( a ) );
-		},
-		profile: function ( c ) {
-			title.textContent = 'عضو في المجتمع';
-			var w = el( 'div', 'y7-ov__who' ), t = el( 'div' );
-			t.appendChild( el( 'h3', 'y7-ov__h', c.name || c.title ) );
-			w.append( img( c.img ), t );
-			add( w, el( 'p', 'y7-ov__meta', 'آخر ما كتب' ), el( 'p', '', c.text ) );
-			add( acts( c.profile ? link( 'yh-btn yh-btn--gold', 'الملف الشخصي', c.profile ) : null, c.url ? link( 'y7-chipbtn', 'افتح النقاش', c.url ) : null ) );
-		},
-		community: function ( c ) {
-			title.textContent = c.private ? 'مجلس خاص' : 'مجلس عام';
-			add( el( 'h3', 'y7-ov__h', c.name ), el( 'p', 'y7-ov__meta', Number( c.members || 0 ).toLocaleString( 'ar' ) + ' عضو' ), c.text ? el( 'p', '', c.text ) : null );
-			if ( c.private ) { add( el( 'p', 'y7-ov__meta', 'الانضمام إليه يحتاج موافقة المشرف.' ) ); }
-			add( acts( link( 'yh-btn yh-btn--gold', 'ادخل المجلس', c.url ) ) );
 		},
 		discussion: function ( c ) {
 			title.textContent = c.open ? 'التعليقات' : 'النقاش';

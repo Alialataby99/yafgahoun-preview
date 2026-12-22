@@ -248,43 +248,179 @@
 		tick();
 	};
 
-	// Network: pick an office on the map or from the list; its line and card light up.
+	// «مفتوح الآن» from an office's days and hours, in Iraq time: true, false, or null when hours are not set.
+	var openNow = function (o) {
+		if ( ! o.open || ! o.close || ! o.days) {
+			return null; }
+		var now = new Date( new Date().toLocaleString( 'en-US', { timeZone: 'Asia/Baghdad' } ) );
+		var hm  = ('0' + now.getHours()).slice( -2 ) + ':' + ('0' + now.getMinutes()).slice( -2 );
+		return o.days.split( ',' ).map( function (d) { return d.trim(); } ).indexOf( String( now.getDay() ) ) > -1 && hm >= o.open && hm < o.close;
+	};
+	var newsLink = function (n) {
+		return '<a class="ym__news" href="' + esc( n.url ) + '" data-overlay="preview" data-card="' + esc( JSON.stringify( n ) ).replace( /"/g, '&quot;' ) + '">' + (n.img ? '<img src="' + esc( n.img ) + '" alt="" loading="lazy" width="56" height="56">' : '') + '<span><small>' + esc( n.kind + '، ' + n.meta ) + '</small>' + esc( n.title ) + '</span></a>';
+	};
+
+	// The map of Iraq: pick a governorate by pointer, touch or arrow keys; it answers with a «yx:gov» event.
+	mods.map = function (el) {
+		var data = json( el, '.ym__data' ) || [], by = {}, svg = el.querySelector( '.ym__svg' ), body = el.querySelector( '.ym__body' ), panel = el.querySelector( '.ym__panel' );
+		var stage = el.querySelector( '.ym__stage' ), pins = el.querySelector( '.ym__pins' ), cur = el.dataset.hq;
+		data.forEach( function (d) { by[d.key] = d; } );
+		var node = function (k) { return svg.querySelector( '[data-gov="' + k + '"]' ); };
+		var paint = function (d) {
+			var open = openNow( d ), state = d.office === null ? 'لا ممثلية معلنة بعد' : (d.hq ? 'المقرّ الرئيس' : 'ممثلية') + (open === null ? '' : open ? '، مفتوحة الآن' : '، مغلقة الآن');
+			if (d.hq) {
+				state = state.replace( 'مفتوحة', 'مفتوح' ).replace( 'مغلقة', 'مغلق' ); }
+			body.innerHTML = '<p class="ym__name"><strong>' + esc( d.name ) + '</strong><span class="ym__state' + (open ? ' is-open' : '') + '">' + esc( state ) + '</span></p>' + (d.news[0] ? newsLink( d.news[0] ) : '<p class="ym__none">لا أخبار منشورة من هذه المحافظة بعد.</p>');
+			var all = panel.querySelector( '[data-all]' );
+			all.href        = el.dataset.news + '#gov-' + d.key;
+			all.textContent = d.n ? 'أخبار المحافظة (' + fmt.format( d.n ) + ')' : 'كل الأخبار';
+			panel.querySelector( '[data-bot-open]' ).textContent = d.hq || d.office === null ? 'راسل المقرّ' : 'راسل الممثلية';
+		};
+		var pick = el.yxPick = function (k) {
+			if ( ! by[k]) {
+				return; }
+			cur = k;
+			svg.querySelectorAll( '.ym__gov' ).forEach(
+				function (g) {
+					var on = g.dataset.gov === k;
+					g.classList.toggle( 'is-on', on );
+					g.setAttribute( 'aria-pressed', on ? 'true' : 'false' );
+					g.setAttribute( 'tabindex', on ? '0' : '-1' );
+				}
+			);
+			svg.querySelectorAll( '[data-to]' ).forEach( function (l) { l.classList.toggle( 'is-on', l.dataset.to === k ); } );
+			svg.querySelectorAll( '[data-pin]' ).forEach(
+				function (p) {
+					p.classList.toggle( 'is-on', p.dataset.pin === k );
+					if (p.dataset.pin === k) {
+						pins.appendChild( p ); } // Its name draws above the others.
+				}
+			);
+			if (body) {
+				paint( by[k] ); }
+			el.dispatchEvent( new CustomEvent( 'yx:gov', { detail: by[k], bubbles: true } ) );
+		};
+
+		// The tour visits the offices that have news, until the visitor touches the map or stops it.
+		var stops = data.filter( function (d) { return d.office !== null && d.n; } ), at = 0, hold = false, timer = 0, seen = false, btn = el.querySelector( '.ym__tour' );
+		var stop = function () { clearInterval( timer ); timer = 0; if (btn) { btn.setAttribute( 'aria-pressed', 'true' ); btn.firstElementChild.textContent = 'شغّل الجولة'; } };
+		var run = function () {
+			btn.setAttribute( 'aria-pressed', 'false' );
+			btn.firstElementChild.textContent = 'أوقف الجولة';
+			clearInterval( timer );
+			timer = setInterval( function () { if ( ! hold && seen && ! document.hidden && ! document.querySelector( 'dialog[open]' )) { at = (at + 1) % stops.length; pick( stops[at].key ); } }, 4200 );
+		};
+		if (btn && stops.length > 1) {
+			btn.hidden = false;
+			new IntersectionObserver( function (en) { seen = en[0].isIntersecting; }, { threshold: 0.35 } ).observe( el );
+			el.addEventListener( 'pointerenter', function () { hold = true; } );
+			el.addEventListener( 'pointerleave', function () { hold = false; } );
+			el.addEventListener( 'focusin', function () { hold = true; } );
+			el.addEventListener( 'focusout', function () { hold = false; } );
+			btn.addEventListener( 'click', function () { if (timer) { stop(); } else { run(); } } );
+			if (reduce) {
+				stop(); } else {
+				run(); }
+		}
+		svg.addEventListener(
+			'click',
+			function (e) {
+				var g = e.target.closest( '[data-gov]' );
+				if (g) {
+					if (btn) {
+						stop(); }
+					pick( g.dataset.gov ); }
+			}
+		);
+		// Arrows go to the nearest governorate in that direction.
+		svg.addEventListener(
+			'keydown',
+			function (e) {
+				var g = e.target.closest( '[data-gov]' ), v = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+				if ( ! g) {
+					return; }
+				if (e.key === 'Enter' || e.key === ' ') {
+					e.preventDefault(); pick( g.dataset.gov ); return; }
+				if ( ! v) {
+					return; }
+				e.preventDefault();
+				var me = by[g.dataset.gov], best = null, score = Infinity;
+				data.forEach(
+					function (d) {
+						var dx = d.x - me.x, dy = d.y - me.y, along = dx * v[0] + dy * v[1], off = Math.abs( dx * v[1] ) + Math.abs( dy * v[0] );
+						if (d !== me && along > 4 && along + off * 2 < score) {
+							score = along + off * 2; best = d; }
+					}
+				);
+				if (best) {
+					if (btn) {
+						stop(); }
+					pick( best.key ); node( best.key ).focus(); }
+			}
+		);
+		// The name of the governorate under the pointer, and a slight lean toward it.
+		svg.addEventListener(
+			'pointerover',
+			function (e) {
+				var g = e.target.closest( '[data-gov]' );
+				svg.querySelectorAll( '.ym__pin.is-near' ).forEach( function (p) { p.classList.remove( 'is-near' ); } );
+				if (g) {
+					svg.querySelector( '[data-pin="' + g.dataset.gov + '"]' ).classList.add( 'is-near' ); }
+			}
+		);
+		if ( ! reduce && window.matchMedia( '(hover: hover)' ).matches) {
+			stage.addEventListener(
+				'pointermove',
+				function (e) {
+					var r = stage.getBoundingClientRect();
+					stage.style.setProperty( '--rx', ((e.clientY - r.top) / r.height - .5) * -9 + 'deg' );
+					stage.style.setProperty( '--ry', ((e.clientX - r.left) / r.width - .5) * 11 + 'deg' );
+				}
+			);
+			stage.addEventListener( 'pointerleave', function () { stage.style.setProperty( '--rx', '0deg' ); stage.style.setProperty( '--ry', '0deg' ); svg.querySelectorAll( '.is-near' ).forEach( function (p) { p.classList.remove( 'is-near' ); } ); } );
+		}
+		once( el, function () { el.classList.add( 'is-in' ); }, '0px 0px -5% 0px' );
+		if (body) {
+			paint( by[cur] ); }
+	};
+
 	mods.network = function (el) {
-		var pins = el.querySelectorAll( '.ys-net__pin' ), links = el.querySelectorAll( '.ys-net__links path' ), cards = el.querySelectorAll( '.ys-office__card' ), btns = el.querySelectorAll( '.ys-govs button' );
-		var pick = function (i) {
-			i = String( i );
-			pins.forEach( function (p) { p.classList.toggle( 'is-on', p.dataset.office === i ); } );
-			links.forEach( function (l) { l.classList.toggle( 'is-on', l.dataset.to === i ); } );
+		var cards = el.querySelectorAll( '.ys-office__card' ), btns = el.querySelectorAll( '.ys-govs button' ), map = el.querySelector( '.ym' ), news = el.querySelector( '[data-gov-news]' );
+		if (map && ! map.dataset.yxReady) {
+			map.dataset.yxReady = '1'; mods.map( map ); }
+		var data = map ? json( map, '.ym__data' ) || [] : [];
+		var show = function (i, d) {
+			i = i === null ? 'none' : String( i );
 			cards.forEach( function (c) { c.hidden = c.dataset.card !== i; } );
 			btns.forEach( function (b) { b.setAttribute( 'aria-pressed', b.dataset.office === i ? 'true' : 'false' ); } );
+			if (d) {
+				el.querySelector( '[data-none]' ).textContent = d.name;
+				news.hidden    = ! d.news.length;
+				news.innerHTML = d.news.length ? '<h4>آخر ما جرى فيها</h4>' + d.news.slice( 0, 2 ).map( newsLink ).join( '' ) : '';
+			}
 		};
+		el.addEventListener( 'yx:gov', function (e) { show( e.detail.office, e.detail ); } );
 		el.addEventListener(
 			'click',
 			function (e) {
-				var t = e.target.closest( '[data-office]' );
-				if (t) {
-					pick( t.dataset.office ); }
+				var t = e.target.closest( '.ys-govs [data-office]' );
+				if ( ! t) {
+					return; }
+				var d = data.filter( function (x) { return String( x.office ) === t.dataset.office; } )[0];
+				if (d) {
+					map.yxPick( d.key ); } else {
+					show( t.dataset.office ); }
 			}
 		);
-		pins.forEach(
-			function (p) {
-				p.addEventListener( 'keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick( p.dataset.office ); } } );
-			}
-		);
-		// «مفتوح الآن» from the office's days and hours, in Iraq time.
-		var now  = new Date( new Date().toLocaleString( 'en-US', { timeZone: 'Asia/Baghdad' } ) );
-		var mins = now.getHours() * 60 + now.getMinutes();
-		var hm   = function (s) {
-			var m = /^(\d{1,2}):(\d{2})$/.exec( s || '' ); return m ? m[1] * 60 + Number( m[2] ) : -1; };
+		if (map) {
+			map.yxPick( map.dataset.hq ); }
 		cards.forEach(
 			function (c) {
-				var badge = c.querySelector( '.ys-open' );
-				if ( ! badge) {
+				var badge = c.querySelector( '.ys-open' ), open = badge ? openNow( c.dataset ) : null;
+				if (open === null) {
 					return; }
-				var days = (c.dataset.days || '').split( ',' ).map( function (d) { return d.trim(); } );
-				var open = days.indexOf( String( now.getDay() ) ) > -1 && mins >= hm( c.dataset.open ) && mins < hm( c.dataset.close );
 				badge.dataset.state = open ? 'open' : 'closed';
-				badge.querySelector( 'span' ).textContent = (open ? 'مفتوح الآن · حتى ' + c.dataset.close : 'مغلق الآن · الدوام ' + c.dataset.open + '–' + c.dataset.close);
+				badge.querySelector( 'span' ).textContent = open ? 'مفتوح الآن، حتى ' + c.dataset.close : 'مغلق الآن، الدوام ' + c.dataset.open + ' إلى ' + c.dataset.close;
 			}
 		);
 	};
@@ -296,7 +432,16 @@
 			return; }
 		var img = dlg.querySelector( 'img' ), cap = dlg.querySelector( 'figcaption' ), cur = 0, timer = 0, DUR = 5200;
 		bars.innerHTML = data.map( function () { return '<span><i></i></span>'; } ).join( '' );
-		var spans = bars.querySelectorAll( 'span' );
+		var spans = bars.querySelectorAll( 'span' ), row = el.querySelector( '.ys-stories__rings' );
+		// The ends fade only where there is more to see, and the arrows leave when everything fits.
+		var edges = function () {
+			var x = Math.abs( row.scrollLeft ), max = row.scrollWidth - row.clientWidth;
+			el.classList.toggle( 'has-more', max > 4 );
+			el.classList.toggle( 'at-start', x < 4 );
+			el.classList.toggle( 'at-end', x > max - 4 );
+		};
+		row.addEventListener( 'scroll', edges, { passive: true } );
+		new ResizeObserver( edges ).observe( row );
 		var show = function (i) {
 			if (i < 0) {
 				i = 0; }
@@ -325,7 +470,9 @@
 		el.addEventListener(
 			'click',
 			function (e) {
-				var b = e.target.closest( '[data-story]' );
+				var b = e.target.closest( '[data-story]' ), sl = e.target.closest( '[data-slide]' );
+				if (sl) {
+					row.scrollBy( { left: -sl.dataset.slide * row.clientWidth * 0.7, behavior: reduce ? 'auto' : 'smooth' } ); }
 				if (b) {
 					dlg.showModal(); show( Number( b.dataset.story ) ); }
 			}
@@ -342,24 +489,41 @@
 
 	// Newsroom: filter by kind in place (with a view transition), switch mosaic / timeline.
 	mods.news = function (el) {
-		var grid = el.querySelector( '.ys-bento' );
+		var grid = el.querySelector( '.ys-bento' ), cards = [].slice.call( grid.children ), find = el.querySelector( '[data-find]' ), where = el.querySelector( 'select[data-where]' ), none = el.querySelector( '.ys-news__none' ), kind = '';
+		var plain = function (t) {
+			return t.replace( /[\u064B-\u0652\u0640]/g, '' ).replace( /[أإآ]/g, 'ا' ).replace( /ة/g, 'ه' ).replace( /ى/g, 'ي' ).toLowerCase(); };
+		var words = cards.map( function (c) { return plain( c.textContent ); } );
 		var swap = function (fn) {
 			if (document.startViewTransition && ! reduce) {
 				document.startViewTransition( fn ); } else {
 				fn(); }
 		};
+		// Shapes that always fill their rows (same rule as yx_mosaic() in PHP).
+		var mosaic = function (n) {
+			var out = [], tail = [[], ['full'], ['wide', 'wide'], ['wide', 'std', 'std'], ['std', 'std', 'std', 'std'], ['lead', 'std', 'std', 'std', 'std'], ['wide', 'wide', 'std', 'std', 'std', 'std']];
+			for ( ; n >= 7; n -= 7) {
+				out.push( 'lead', 'std', 'std', 'std', 'std', 'wide', 'wide' ); }
+			return out.concat( tail[n] );
+		};
+		var apply = function () {
+			var q = plain( find.value.trim() ), show = cards.filter( function (c, i) { return ( ! kind || c.dataset.kind === kind) && ( ! where.value || c.dataset.where === where.value) && ( ! q || words[i].indexOf( q ) > -1); } ), shape = mosaic( show.length );
+			cards.forEach(
+				function (c) {
+					var i = show.indexOf( c );
+					c.className = 'ys-b' + (i < 0 ? ' is-hidden' : ' ys-b--' + shape[i]) + (c.querySelector( 'img' ) ? '' : ' ys-b--text');
+				}
+			);
+			none.hidden = show.length > 0;
+			el.querySelectorAll( '.ys-filter button' ).forEach( function (b) { b.setAttribute( 'aria-pressed', b.dataset.kind === kind ? 'true' : 'false' ); } );
+		};
 		el.addEventListener(
 			'click',
 			function (e) {
-				var f = e.target.closest( '[data-kind]' ), v = e.target.closest( '.ys-view [data-view]' );
-				if (f && f.closest( '.ys-filter' )) {
-					swap(
-						function () {
-							el.querySelectorAll( '.ys-filter button' ).forEach( function (b) { b.setAttribute( 'aria-pressed', b === f ? 'true' : 'false' ); } );
-							grid.querySelectorAll( '.ys-b' ).forEach( function (b) { b.classList.toggle( 'is-hidden', !! f.dataset.kind && b.dataset.kind !== f.dataset.kind ); } );
-						}
-					);
-				}
+				var f = e.target.closest( '.ys-filter [data-kind]' ), v = e.target.closest( '.ys-view [data-view]' );
+				if (f) {
+					kind = f.dataset.kind; swap( apply ); }
+				if (e.target.closest( '[data-reset]' )) {
+					kind = ''; find.value = ''; where.value = ''; swap( apply ); }
 				if (v) {
 					swap(
 						function () {
@@ -370,6 +534,93 @@
 				}
 			}
 		);
+		find.addEventListener( 'input', apply ); // Typing answers at once, with no transition.
+		where.addEventListener( 'change', function () { swap( apply ); } );
+		// «أخبار المحافظة» on any map lands here with #gov-….
+		var hash = function () {
+			var k = (location.hash.match( /^#gov-(\w+)$/ ) || [])[1];
+			if (k) {
+				where.value = [].some.call( where.options, function (o) { return o.value === k; } ) ? k : '';
+				apply();
+				el.scrollIntoView( { behavior: reduce ? 'auto' : 'smooth' } );
+			}
+		};
+		window.addEventListener( 'hashchange', hash );
+		hash();
+	};
+
+	// Media rooms: one open at a time; pointing at a room on a desktop opens it too.
+	mods.studio = function (el) {
+		var rooms = [].slice.call( el.querySelectorAll( '.dp-room' ) ), wait = 0;
+		var open = function (r) {
+			rooms.forEach(
+				function (x) {
+					x.classList.toggle( 'is-on', x === r );
+					x.querySelector( 'button' ).setAttribute( 'aria-expanded', x === r ? 'true' : 'false' );
+					x.querySelector( '.dp-room__body' ).inert = x !== r;
+				}
+			);
+		};
+		rooms.forEach(
+			function (r) {
+				r.querySelector( 'h3 button' ).addEventListener( 'click', function () { open( r ); } );
+				r.addEventListener(
+					'pointerenter',
+					function (e) {
+						if (e.pointerType === 'mouse' && window.innerWidth > 1100) {
+							clearTimeout( wait ); wait = setTimeout( function () { open( r ); }, 140 ); }
+					}
+				);
+				r.addEventListener( 'pointerleave', function () { clearTimeout( wait ); } );
+			}
+		);
+		open( rooms[0] );
+	};
+
+	// Applying: the picked committee becomes the first line of the message.
+	mods.join = function (el) {
+		var msg = el.querySelector( 'textarea' );
+		if (el.querySelector( '.yf-ok, .yf-err' )) {
+			el.scrollIntoView(); }
+		if ( ! msg) {
+			return; }
+		el.addEventListener(
+			'click',
+			function (e) {
+				var b = e.target.closest( '[data-committee]' );
+				if ( ! b) {
+					return; }
+				el.querySelectorAll( '[data-committee]' ).forEach( function (x) { x.setAttribute( 'aria-pressed', x === b ? 'true' : 'false' ); } );
+				msg.value = 'اللجنة: ' + b.dataset.committee + '\n' + msg.value.replace( /^اللجنة: .*\n?/, '' );
+			}
+		);
+	};
+
+	// Page sections: the link of the section on screen is marked.
+	mods.spy = function (el) {
+		var links = [].slice.call( el.querySelectorAll( 'a' ) );
+		var io = new IntersectionObserver(
+			function (en) {
+				en.forEach(
+					function (x) {
+						if ( ! x.isIntersecting) {
+							return; }
+						links.forEach(
+							function (a) {
+								var on = a.hash === '#' + x.target.id;
+								if (on) {
+									a.setAttribute( 'aria-current', 'true' );
+									a.closest( 'ul' ).scrollTo( { left: a.offsetLeft - (el.clientWidth - a.offsetWidth) / 2, behavior: reduce ? 'auto' : 'smooth' } );
+								} else {
+									a.removeAttribute( 'aria-current' ); }
+							}
+						);
+					}
+				);
+			},
+			{ rootMargin: '-35% 0px -60% 0px' }
+		);
+		links.forEach( function (a) { var t = document.querySelector( a.hash ); if (t) { io.observe( t ); } } );
 	};
 
 	// Services guide: answers from the institution's own FAQ, suggests a service, opens its form here.

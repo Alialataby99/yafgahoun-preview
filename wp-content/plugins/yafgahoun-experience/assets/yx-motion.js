@@ -46,7 +46,7 @@
 				a.href = c[1];
 				acts.appendChild( a );
 			} );
-			card.append( acts.children.length ? acts : el( 'small', '', 'لم تُنشر أرقام هذه الممثلية بعد. اسأل الفريق المسؤول من الزر أدناه.' ) );
+			card.append( acts.children.length ? acts : el( 'small', '', 'لم تُنشر أرقام هذه الممثلية بعد. اسأل الفريق المسؤول من الزر المجاور.' ) );
 		};
 		try {
 			var saved = offices.findIndex( function ( o ) { return o.gov === localStorage.getItem( 'yx_gov' ); } );
@@ -58,6 +58,38 @@
 			if ( moving() ) { g.from( card.children, { x: 18, autoAlpha: 0, duration: 0.35, stagger: 0.05, ease: 'power3.out', clearProps: 'all' } ); }
 		} );
 		show();
+	}
+
+	/* The field workspace: four tabs, one panel. The gold plate slides under the chosen verb. */
+	var work = $( '[data-work]' );
+	if ( work ) {
+		var tabs = $$( '[role="tab"]', work ), list = $( '[role="tablist"]', work );
+		var turnTo = function ( t, focus ) {
+			tabs.forEach( function ( x ) {
+				var on = x === t;
+				x.setAttribute( 'aria-selected', on );
+				x.tabIndex = on ? 0 : -1;
+				document.getElementById( x.getAttribute( 'aria-controls' ) ).hidden = ! on;
+			} );
+			ink();
+			if ( focus ) { t.focus(); }
+		};
+		var ink = function () {
+			var t = $( '[aria-selected="true"]', list ), st = list.style;
+			st.setProperty( '--ink-y', t.offsetTop + 'px' );
+			st.setProperty( '--ink-h', t.offsetHeight + 'px' );
+			st.setProperty( '--ink-w', t.offsetWidth + 'px' );
+			st.setProperty( '--ink-x', matchMedia( '(max-width: 1100px)' ).matches ? t.offsetLeft + 'px' : '0px' );
+		};
+		tabs.forEach( function ( t, i ) {
+			t.addEventListener( 'click', function () { work.classList.add( 'is-live' ); turnTo( t ); } );
+			t.addEventListener( 'keydown', function ( e ) {
+				var d = { ArrowDown: 1, ArrowLeft: 1, ArrowUp: -1, ArrowRight: -1 }[ e.key ];
+				if ( d ) { e.preventDefault(); turnTo( tabs[ ( i + d + tabs.length ) % tabs.length ], true ); }
+			} );
+		} );
+		turnTo( tabs[ 0 ] );
+		new ResizeObserver( ink ).observe( list );
 	}
 
 	/* Read a post in place: the card opens and its neighbours glide to their new places. */
@@ -269,19 +301,13 @@
 	}
 
 	var sections = {
-		// The arch and the text part ways as the visitor leaves the hero; the story rings wake up one by one.
+		// The map and the text part ways as the visitor leaves the hero; the story rings wake up one by one.
 		social: function ( s, c ) {
 			g.from( $$( '.yh-now__row > li', s ), { x: function ( i ) { return -36 - i * 22; }, duration: 0.9, ease: 'expo.out', clearProps: 'transform' } );
 			if ( c.wide ) {
-				g.to( $( '.yh-hero__arch', s ), { yPercent: 14, scale: 1.12, transformOrigin: '50% 100%', ease: 'none', scrollTrigger: scrub( s, 'top top', 'bottom top' ) } );
+				g.to( $( '.yh-hero__map', s ), { yPercent: 8, ease: 'none', scrollTrigger: scrub( s, 'top top', 'bottom top' ) } );
 				g.to( $( '.yh-hero__inner', s ), { yPercent: -10, ease: 'none', scrollTrigger: scrub( s, 'top top', 'bottom top' ) } );
 			}
-		},
-		// Messages arrive from the writer's side; council tiles turn upright beside them.
-		pulse: function ( s ) {
-			g.timeline( { scrollTrigger: once( $( '.y7-pulse__grid', s ) ) } )
-				.from( $$( '.y7-post', s ), { scale: 0.9, y: 26, autoAlpha: 0, transformOrigin: '100% 0%', duration: 0.55, stagger: 0.13, ease: 'back.out(1.5)', clearProps: 'all' } )
-				.from( $$( '.y7-room__glyph', s ), { rotation: -28, scale: 0.6, transformOrigin: '100% 100%', duration: 0.7, stagger: 0.08, ease: 'back.out(2)', clearProps: 'transform' }, 0.15 );
 		},
 		talk: function ( s ) {
 			title( $( 'h2', s ), { yPercent: 110 } );
@@ -312,27 +338,21 @@
 		lib: function ( s ) {
 			g.from( $$( '#yh-pane-books .yh-cover', s ), { y: 70, rotation: function ( i ) { return i % 3 - 1.4; }, transformOrigin: '50% 100%', duration: 0.8, stagger: 0.06, ease: 'back.out(1.3)', clearProps: 'transform', scrollTrigger: once( $( '.yh-shelf', s ) ) } );
 		},
-		// The route: the line reaches each stop and its badge answers. Held in place only when the whole route fits the screen.
+		// The four verbs arrive in the order a visitor uses them.
 		field: function ( s, c ) {
 			title( $( 'h2', s ), { xPercent: 60, autoAlpha: 0 } );
-			if ( ! c.route ) { return; }
-			var r = $( '[data-route]', s ), fits = r.offsetHeight + 60 < innerHeight;
-			var t = g.timeline( { defaults: { ease: 'none' }, scrollTrigger: { trigger: r, start: fits ? 'center center' : 'top 95%', end: fits ? '+=90%' : 'top 42%', scrub: 0.5, pin: fits, anticipatePin: 1, invalidateOnRefresh: true } } );
-			t.fromTo( $( '.y7-route__line', s ), { clipPath: 'inset(-10px 0% -10px 100%)' }, { clipPath: 'inset(-10px 0% -10px 0%)', duration: 4 }, 0 );
-			$$( '.y7-stop', s ).forEach( function ( n, i ) {
-				t.from( n, { y: 46, duration: 0.8, ease: 'power2.out' }, i * 0.95 )
-					.from( $( '.y7-stop__verb span', n ), { scale: 0.84, backgroundColor: '#e9dfca', color: '#8a6426', duration: 0.6, ease: 'back.out(2.4)' }, i * 0.95 + 0.25 );
+			if ( c.wide ) { g.from( $$( '.y7-work__txt', s ), { x: 60, autoAlpha: 0, duration: 0.7, stagger: 0.1, ease: 'expo.out', clearProps: 'all', scrollTrigger: once( $( '.y7-work', s ) ) } ); }
+		},
+		// The two wings meet from both sides.
+		marja: function ( s, c ) {
+			if ( ! c.wide ) { return; }
+			$$( '.dp-wing', s ).forEach( function ( n, i ) {
+				g.from( n, { x: i ? -90 : 90, ease: 'none', scrollTrigger: { trigger: s, start: 'top 95%', end: 'top 30%', scrub: 0.6 } } );
 			} );
 		},
 		// The emblem comes closer while the facts stay put.
 		about: function ( s, c ) {
 			if ( c.wide ) { g.fromTo( $( '.yh-org__stage', s ), { scale: 0.82, rotation: -8 }, { scale: 1, rotation: 0, ease: 'none', scrollTrigger: { trigger: s, start: 'top bottom', end: 'center center', scrub: 0.8 } } ); }
-		},
-		// The lead story is a window: the picture moves inside its frame.
-		news: function ( s ) {
-			$$( '.yh-slide > img', s ).forEach( function ( n ) {
-				g.fromTo( n, { yPercent: -6, scale: 1.14 }, { yPercent: 6, scale: 1.14, ease: 'none', scrollTrigger: scrub( $( '.yh-reel__stage', s ) ) } );
-			} );
 		},
 		discover: function ( s ) {
 			g.from( $$( '.y7-topic', s ), { scale: 0.7, y: function ( i ) { return i % 2 ? 24 : -18; }, autoAlpha: 0, duration: 0.6, ease: 'back.out(1.8)', stagger: { each: 0.05, from: 'random' }, clearProps: 'all', scrollTrigger: once( s, 'top 70%' ) } );
@@ -340,12 +360,13 @@
 		// The name fills with gold as the page ends.
 		closing: function ( s ) {
 			title( $( 'h2', s ), { yPercent: 110, stagger: 0.1 } );
-			g.fromTo( $( '.y7-close__fill', s ), { clipPath: 'inset(0% 0% 0% 100%)' }, { clipPath: 'inset(0% 0% 0% 0%)', ease: 'none', scrollTrigger: { trigger: s, start: 'top 70%', end: 'bottom bottom', scrub: 0.8 } } );
+			g.fromTo( $( '.y7-close__fill', s ), { clipPath: 'inset(0% 0% 0% 100%)' }, { clipPath: 'inset(0% 0% 0% 0%)', ease: 'none', scrollTrigger: { trigger: $( '.y7-close__word', s ), start: 'top 95%', end: 'bottom 85%', scrub: 0.8 } } );
+			g.from( $$( '.y7-door', s ), { y: function ( i ) { return 70 + i * 26; }, duration: 0.9, ease: 'expo.out', clearProps: 'transform', scrollTrigger: once( $( '.y7-doors', s ), 'top 88%' ) } );
 		}
 	};
 
 	function start() {
-		g.matchMedia().add( { ok: '(prefers-reduced-motion: no-preference)', wide: '(min-width: 961px)', route: '(min-width: 1101px)' }, function ( ctx ) {
+		g.matchMedia().add( { ok: '(prefers-reduced-motion: no-preference)', wide: '(min-width: 961px)' }, function ( ctx ) {
 			if ( ! ctx.conditions.ok ) { return; }
 			var thread = $( '.yh-thread' );
 			if ( thread && ctx.conditions.wide ) {

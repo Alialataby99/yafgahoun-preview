@@ -20,11 +20,13 @@
 		linear-gradient(180deg, #0f1816, var(--yx-ink) 55%, #1d2a26);
 }
 .yh-hero__lattice { position: absolute; inset: 0; z-index: -1; inline-size: 100%; block-size: 100%; }
-.yh-hero__arch { position: absolute; inset-block-end: 0; inset-inline-start: 50%; translate: 50% 0; block-size: min(92%, 900px); inline-size: auto; z-index: -1; pointer-events: none; }
+.yh-hero__top { align-self: center; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(24px, 4vw, 72px); align-items: center; inline-size: min(100%, 1360px); }
+.yh-hero__map { position: relative; isolation: isolate; inline-size: 100%; max-inline-size: 640px; justify-self: center; padding: clamp(56px, 6vw, 104px) clamp(22px, 3.2vw, 56px) 0; }
+.yh-hero__arch { position: absolute; inset: 0; z-index: -1; inline-size: 100%; block-size: 100%; pointer-events: none; }
 .yh-hero__arch path { fill: none; stroke: var(--yx-gold); stroke-dasharray: 1; stroke-dashoffset: 0; }
 .yh-arch-outer { stroke-width: 1.2; stroke-opacity: .7; }
 .yh-arch-inner { stroke-width: .8; stroke-opacity: .35; }
-.yh-hero__inner { align-self: center; display: grid; justify-items: center; text-align: center; max-inline-size: 860px; padding-block-end: 40px; }
+.yh-hero__inner { display: grid; justify-items: start; text-align: start; min-inline-size: 0; }
 .yh-hero__mark { inline-size: clamp(180px, 22vw, 260px); block-size: auto; opacity: .95; }
 .yh-hero__title { margin: 26px 0 14px; font-size: clamp(2.5rem, 6.6vw, 5.8rem); font-weight: 700; line-height: 1.3; color: var(--yx-ivory); }
 .yh-line { display: block; overflow: hidden; padding-block: .04em .1em; }

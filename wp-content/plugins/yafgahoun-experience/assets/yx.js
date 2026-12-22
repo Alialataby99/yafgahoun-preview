@@ -46,14 +46,100 @@
 		);
 	}
 
-	// Branch toggles.
+	// Branches: one tab open at a time.
 	side.addEventListener(
 		'click',
 		function (e) {
 			var t = e.target.closest( '.yx-toggle' );
 			if ( ! t) {
 				return; }
-			t.setAttribute( 'aria-expanded', t.getAttribute( 'aria-expanded' ) === 'true' ? 'false' : 'true' );
+			var open = t.getAttribute( 'aria-expanded' ) !== 'true';
+			side.querySelectorAll( '.yx-toggle' ).forEach( function (x) { x.setAttribute( 'aria-expanded', x === t && open ? 'true' : 'false' ); } );
+		}
+	);
+
+	// Light follows the pointer inside the glass.
+	var glass = side.querySelector( '.yx-side__glass' );
+	glass.addEventListener(
+		'pointermove',
+		function (e) {
+			var r = glass.getBoundingClientRect();
+			glass.style.setProperty( '--mx', e.clientX - r.left + 'px' );
+			glass.style.setProperty( '--my', e.clientY - r.top + 'px' );
+		}
+	);
+
+	// Headlines take turns; a hovered or focused one stays.
+	var heads = side.querySelectorAll( '.yx-heads a' );
+	if (heads.length > 1 && ! window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches) {
+		var at = 0, box = side.querySelector( '.yx-heads' );
+		setInterval(
+			function () {
+				if (document.hidden || box.matches( ':hover, :focus-within' )) {
+					return; }
+				heads[at].hidden = true;
+				at               = (at + 1) % heads.length;
+				heads[at].hidden = false;
+			},
+			6000
+		);
+	}
+
+	// Collapsed menu: a tab's branches open beside it, on hover or with the left arrow.
+	var fly = null, flyFrom = null, leave = 0;
+	var closeFly = function (focus) {
+		clearTimeout( leave );
+		if (fly) {
+			// Cleared first: removing a focused node fires focusout, which lands back here.
+			var gone = fly;
+			fly      = null;
+			gone.remove();
+			if (focus && flyFrom) {
+				flyFrom.focus(); } }
+	};
+	var openFly = function (item) {
+		var link = item.querySelector( '.yx-link' );
+		if (fly && flyFrom === link) {
+			clearTimeout( leave ); return; }
+		closeFly();
+		flyFrom = link;
+		fly     = document.createElement( 'div' );
+		fly.className = 'yx-fly';
+		var t = document.createElement( 'strong' ), kids = item.querySelector( '.yx-sub ul' );
+		t.textContent = link.textContent.trim();
+		fly.appendChild( t );
+		if (kids) {
+			fly.appendChild( kids.cloneNode( true ) ); }
+		document.body.appendChild( fly );
+		var r = link.getBoundingClientRect(), s = side.getBoundingClientRect();
+		fly.style.left = s.left - fly.offsetWidth - 10 + 'px';
+		fly.style.top  = Math.max( 10, Math.min( r.top, window.innerHeight - fly.offsetHeight - 10 ) ) + 'px';
+		fly.addEventListener( 'pointerenter', function () { clearTimeout( leave ); } );
+		fly.addEventListener( 'pointerleave', function () { leave = setTimeout( closeFly, 180 ); } );
+		fly.addEventListener( 'focusout', function (e) { if (fly && ! fly.contains( e.relatedTarget )) { closeFly(); } } );
+		fly.addEventListener(
+			'keydown',
+			function (e) {
+				var a = [].slice.call( fly.querySelectorAll( 'a' ) ), i = a.indexOf( document.activeElement );
+				if (e.key === 'Escape' || e.key === 'ArrowRight') {
+					e.preventDefault(); closeFly( true ); }
+				if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+					e.preventDefault(); a[(i + (e.key === 'ArrowDown' ? 1 : -1) + a.length) % a.length].focus(); }
+			}
+		);
+	};
+	var railed = function () { return root.classList.contains( 'yx-rail' ) && ! mobile.matches; };
+	side.querySelectorAll( '.yx-item' ).forEach(
+		function (li) {
+			li.addEventListener( 'pointerenter', function (e) { if (railed() && e.pointerType === 'mouse') { openFly( li ); } } );
+			li.addEventListener( 'pointerleave', function () { leave = setTimeout( closeFly, 180 ); } );
+			li.addEventListener(
+				'keydown',
+				function (e) {
+					if (railed() && e.key === 'ArrowLeft' && li.querySelector( '.yx-sub' )) {
+						e.preventDefault(); openFly( li ); fly.querySelector( 'a' ).focus(); }
+				}
+			);
 		}
 	);
 

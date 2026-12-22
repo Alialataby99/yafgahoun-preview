@@ -79,10 +79,16 @@
 			var slides = $$( '.yh-slide', reel ), tabs = $$( '.yh-reel__tab', reel ), pause = reel.querySelector( '[data-pause]' ), cur = 0;
 			if (slides.length < 2) {
 				return; }
+			var on = slides.map( function (s, k) { return k; } ), kind = '', nav = reel.querySelector( '.yh-reel__nav' );
+			// Next and previous stay inside the chosen kind.
+			var step = function (d) { go( on[(on.indexOf( cur ) + d + on.length) % on.length] ); };
 			var go = function (i) {
-				cur = (i + slides.length) % slides.length;
+				cur = i;
 				slides.forEach( function (s, k) { s.classList.toggle( 'is-on', k === cur ); s.setAttribute( 'aria-hidden', k === cur ? 'false' : 'true' ); s.inert = k !== cur; } );
 				tabs.forEach( function (t, k) { t.setAttribute( 'aria-current', k === cur ? 'true' : 'false' ); t.classList.remove( 'is-run' ); void t.offsetWidth; if (k === cur) { t.classList.add( 'is-run' ); } } );
+				// The queue follows, without moving the page.
+				var t = tabs[cur];
+				nav.scrollTo( { top: t.offsetTop - (nav.clientHeight - t.offsetHeight) / 2, left: t.offsetLeft - (nav.clientWidth - t.offsetWidth) / 2, behavior: 'smooth' } );
 			};
 			tabs.forEach( function (t, k) { t.addEventListener( 'click', function () { go( k ); } ); } );
 			if (pause) {
@@ -100,40 +106,55 @@
 				'keydown',
 				function (e) {
 					if (e.key === 'ArrowLeft') {
-						go( cur + 1 ); }
+						step( 1 ); }
 					if (e.key === 'ArrowRight') {
-						go( cur - 1 ); }
+						step( -1 ); }
 				}
 			);
-			var x0 = null;
-			reel.addEventListener( 'touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true } );
 			reel.addEventListener(
-				'touchend',
+				'click',
+				function (e) {
+					var st = e.target.closest( '[data-step]' ), f = e.target.closest( '[data-reel-kind]' );
+					if (st) {
+						step( Number( st.dataset.step ) ); }
+					if (f) {
+						kind = f.dataset.reelKind;
+						on   = [];
+						slides.forEach( function (s, k) { var y = ! kind || s.dataset.kind === kind; tabs[k].hidden = ! y; if (y) { on.push( k ); } } );
+						f.parentNode.querySelectorAll( 'button' ).forEach( function (x) { x.setAttribute( 'aria-pressed', x === f ? 'true' : 'false' ); } );
+						go( on[0] );
+					}
+				}
+			);
+			// Drag or swipe the story: it follows the hand, then moves on or springs back.
+			var stage = reel.querySelector( '.yh-reel__stage' ), x0 = null, moved = 0;
+			stage.addEventListener( 'pointerdown', function (e) { if ( ! e.target.closest( 'button' ) && e.isPrimary) { x0 = e.clientX; moved = 0; } } );
+			stage.addEventListener( 'dragstart', function (e) { e.preventDefault(); } );
+			stage.addEventListener(
+				'pointermove',
 				function (e) {
 					if (x0 === null) {
 						return; }
-					var dx = e.changedTouches[0].clientX - x0; x0 = null;
-					if (Math.abs( dx ) > 40) {
-						go( cur + (dx < 0 ? 1 : -1) ); }
+					moved = e.clientX - x0;
+					if (Math.abs( moved ) > 8) {
+						stage.setPointerCapture( e.pointerId ); stage.classList.add( 'is-drag' ); }
+					stage.style.setProperty( '--drag', moved * 0.35 + 'px' );
 				}
 			);
-			go( 0 );
-			autoplay( reel, 6500, function () { go( cur + 1 ); } );
-		}
-	);
-
-	/* ---------- office feed (home) ---------- */
-	$$( '[data-office-feed]' ).forEach(
-		function (box) {
-			var items = $$( 'ol > li', box ), cur = 0;
-			if (items.length < 2) {
-				return; }
-			var on = function (i) {
-				cur = i;
-				items.forEach( function (li, k) { li.classList.toggle( 'is-on', k === i ); } );
+			var drop = function () {
+				if (x0 === null) {
+					return; }
+				x0 = null;
+				stage.classList.remove( 'is-drag' );
+				stage.style.setProperty( '--drag', '0px' );
+				if (Math.abs( moved ) > 50) {
+					step( moved > 0 ? 1 : -1 ); } // RTL: the next story comes from the left.
 			};
-			items.forEach( function (li, k) { li.addEventListener( 'pointerenter', function () { on( k ); } ); } );
-			autoplay( box, 4500, function () { on( (cur + 1) % items.length ); } );
+			stage.addEventListener( 'pointerup', drop );
+			stage.addEventListener( 'pointercancel', drop );
+			stage.addEventListener( 'click', function (e) { if (Math.abs( moved ) > 8) { e.preventDefault(); e.stopPropagation(); moved = 0; } }, true );
+			go( 0 );
+			autoplay( reel, 6500, function () { step( 1 ); } );
 		}
 	);
 
